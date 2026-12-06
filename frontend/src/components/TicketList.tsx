@@ -71,7 +71,7 @@ export function TicketList({ items, selectedTicketId, onSelect }: TicketListProp
               <td>{formatDate(ticket.receivedAt)}</td>
               <td>{ticket.createdBy}</td>
               <td>
-                <span className={syncClass(ticket.syncBitrixState)}>{ticket.syncBitrixState}</span>
+                <span className={syncClass(ticket.syncBitrixState)}>{ticket.syncBitrixState === 'disabled' ? 'off' : ticket.syncBitrixState}</span>
               </td>
               <td>
                 <span className={syncClass(ticket.syncHiretrackState)}>{renderHiretrackStatus(ticket)}</span>

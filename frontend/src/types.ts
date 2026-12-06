@@ -21,7 +21,7 @@ export type BarcodeType =
   | 'QR'
   | 'OTHER';
 
-export type SyncState = 'pending' | 'ok' | 'error';
+export type SyncState = 'pending' | 'ok' | 'error' | 'disabled';
 
 export interface EquipmentLookupRecord {
   barcode: string | null;

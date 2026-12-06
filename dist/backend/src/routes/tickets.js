@@ -237,6 +237,15 @@ async function syncBitrixForTicket(ticketId) {
             ticket,
         };
     }
+    if (!(0, bitrix_ticket_sync_1.isBitrixTicketSyncEnabled)()) {
+        const updated = await ticketStore.updateTicket(ticketId, { syncBitrixState: 'disabled', syncBitrixError: null, syncBitrixUpdatedAt: new Date().toISOString() }, 'bitrix-sync');
+        return {
+            ok: true,
+            skipped: true,
+            reason: 'Bitrix ticket sync is disabled in config.',
+            ticket: updated,
+        };
+    }
     try {
         const result = await (0, bitrix_ticket_sync_1.createBitrixTicketItem)(ticket);
         const updated = await ticketStore.updateTicket(ticketId, {

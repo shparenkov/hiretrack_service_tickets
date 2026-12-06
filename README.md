@@ -61,3 +61,9 @@ Update:
 ```powershell
 & C:\Services\hiretrack_service_tickets\deploy\windows\update-production.ps1
 ```
+
+## Bitrix smart-process write
+
+Set `bitrix.tickets.enabled` to `false` in `C:\Services\hiretrack.config.json` to stop writing tickets into the Bitrix smart
+process. Tickets then get `syncBitrixState = "disabled"` (shown as "off") and nothing is sent to Bitrix; repairs reach people
+through the HireTrack Logged Fault and the repair-events worker instead.

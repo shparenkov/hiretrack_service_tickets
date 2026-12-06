@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isBitrixTicketSyncEnabled = isBitrixTicketSyncEnabled;
 exports.createBitrixTicketItem = createBitrixTicketItem;
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
@@ -150,6 +151,16 @@ function mapFields(ticket, config) {
         fields.comments = buildComments(ticket);
     }
     return fields;
+}
+/** bitrix.tickets.enabled=false in hiretrack.config.json switches the smart-process write off (repairs now go through the
+ * HireTrack Logged Fault -> repair-events worker -> Bitrix chat/task path). */
+function isBitrixTicketSyncEnabled() {
+    try {
+        return getTicketsBitrixConfig().enabled;
+    }
+    catch {
+        return false;
+    }
 }
 async function createBitrixTicketItem(ticket) {
     const config = getTicketsBitrixConfig();

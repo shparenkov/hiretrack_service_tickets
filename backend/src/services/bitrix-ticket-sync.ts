@@ -204,6 +204,16 @@ function mapFields(ticket: TicketRecord, config: ReturnType<typeof getTicketsBit
   return fields;
 }
 
+/** bitrix.tickets.enabled=false in hiretrack.config.json switches the smart-process write off (repairs now go through the
+ * HireTrack Logged Fault -> repair-events worker -> Bitrix chat/task path). */
+export function isBitrixTicketSyncEnabled() {
+  try {
+    return getTicketsBitrixConfig().enabled;
+  } catch {
+    return false;
+  }
+}
+
 export async function createBitrixTicketItem(ticket: TicketRecord) {
   const config = getTicketsBitrixConfig();
   if (!config.enabled) {

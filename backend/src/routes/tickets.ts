@@ -1,6 +1,6 @@
 import { Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { createBitrixTicketItem } from '../services/bitrix-ticket-sync';
+import { createBitrixTicketItem, isBitrixTicketSyncEnabled } from '../services/bitrix-ticket-sync';
 import { lookupEquipmentEqlistsInHiretrack } from '../services/hiretrack-eqlist-lookup';
 import { createLoggedFaultInHiretrack } from '../services/hiretrack-repair-create';
 import { lookupEquipmentInHiretrack } from '../services/hiretrack-equipment-lookup';
@@ -272,6 +272,20 @@ async function syncBitrixForTicket(ticketId: string) {
       skipped: true,
       reason: 'Bitrix item already exists.',
       ticket,
+    };
+  }
+
+  if (!isBitrixTicketSyncEnabled()) {
+    const updated = await ticketStore.updateTicket(
+      ticketId,
+      { syncBitrixState: 'disabled', syncBitrixError: null, syncBitrixUpdatedAt: new Date().toISOString() },
+      'bitrix-sync',
+    );
+    return {
+      ok: true as const,
+      skipped: true,
+      reason: 'Bitrix ticket sync is disabled in config.',
+      ticket: updated,
     };
   }
 
