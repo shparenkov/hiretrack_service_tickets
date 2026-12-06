@@ -1,4 +1,4 @@
-import { TicketRecord } from '../types';
+import { TicketRecord, TicketStatus } from '../types';
 
 interface TicketListProps {
   items: TicketRecord[];
@@ -6,11 +6,21 @@ interface TicketListProps {
   onSelect: (ticketId: string) => void;
 }
 
+export const STATUS_LABELS: Record<TicketStatus, string> = {
+  received: 'Принято',
+  diagnosing: 'Диагностика',
+  waiting_parts: 'Ждёт запчасти',
+  in_repair: 'В ремонте',
+  ready: 'Готово',
+  handed_over: 'Выдано',
+  cancelled: 'Отменено',
+};
+
 function formatDate(value: string) {
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-function syncClass(state: TicketRecord['syncBitrixState']) {
+function syncClass(state: TicketRecord['syncHiretrackState']) {
   if (state === 'ok') {
     return 'sync sync-ok';
   }
@@ -20,21 +30,22 @@ function syncClass(state: TicketRecord['syncBitrixState']) {
   return 'sync sync-pending';
 }
 
-function renderHiretrackStatus(ticket: TicketRecord) {
+export function hiretrackStatusLabel(ticket: TicketRecord) {
   if (ticket.syncHiretrackState === 'ok' && ticket.hiretrackTicketId) {
-    return `Logged Fault #${ticket.hiretrackTicketId}`;
+    return `Logged Fault №${ticket.hiretrackTicketId}`;
   }
-
   if (ticket.syncHiretrackState === 'error') {
-    return 'error';
+    return 'Ошибка';
   }
-
-  return ticket.syncHiretrackState;
+  if (ticket.syncHiretrackState === 'disabled') {
+    return 'Выкл.';
+  }
+  return 'Ожидает';
 }
 
 export function TicketList({ items, selectedTicketId, onSelect }: TicketListProps) {
   if (items.length === 0) {
-    return <div className="empty-panel">No tickets yet.</div>;
+    return <div className="empty-panel">Заявок пока нет.</div>;
   }
 
   return (
@@ -42,14 +53,11 @@ export function TicketList({ items, selectedTicketId, onSelect }: TicketListProp
       <table className="tickets-table">
         <thead>
           <tr>
-            <th>Ticket</th>
-            <th>Status</th>
-            <th>Equipment</th>
-            <th>Serial</th>
-            <th>Client</th>
-            <th>Received</th>
-            <th>Создал</th>
-            <th>Bitrix</th>
+            <th>Заявка</th>
+            <th>Статус</th>
+            <th>Оборудование</th>
+            <th>Создана</th>
+            <th>Сообщил</th>
             <th>HireTrack</th>
           </tr>
         </thead>
@@ -60,21 +68,18 @@ export function TicketList({ items, selectedTicketId, onSelect }: TicketListProp
               className={ticket.id === selectedTicketId ? 'is-selected' : undefined}
               onClick={() => onSelect(ticket.id)}
             >
-              <td>
-                <div className="ticket-number">{ticket.ticketNumber}</div>
-                <div className="ticket-priority">{ticket.priority}</div>
+              <td data-label="Заявка" className="cell-number">
+                <span className="ticket-number">{ticket.ticketNumber}</span>
               </td>
-              <td>{ticket.status}</td>
-              <td>{ticket.equipmentName}</td>
-              <td>{ticket.serialNumber}</td>
-              <td>{ticket.clientName || '-'}</td>
-              <td>{formatDate(ticket.receivedAt)}</td>
-              <td>{ticket.createdBy}</td>
-              <td>
-                <span className={syncClass(ticket.syncBitrixState)}>{ticket.syncBitrixState === 'disabled' ? 'off' : ticket.syncBitrixState}</span>
+              <td data-label="Статус" className="cell-status">{STATUS_LABELS[ticket.status] || ticket.status}</td>
+              <td data-label="Оборудование" className="cell-equipment">
+                <div>{ticket.equipmentName}</div>
+                <div className="ticket-sub">{ticket.serialNumber}</div>
               </td>
-              <td>
-                <span className={syncClass(ticket.syncHiretrackState)}>{renderHiretrackStatus(ticket)}</span>
+              <td data-label="Создана" className="cell-date">{formatDate(ticket.receivedAt)}</td>
+              <td data-label="Сообщил" className="cell-by">{ticket.createdBy}</td>
+              <td data-label="HireTrack" className="cell-ht">
+                <span className={syncClass(ticket.syncHiretrackState)}>{hiretrackStatusLabel(ticket)}</span>
               </td>
             </tr>
           ))}

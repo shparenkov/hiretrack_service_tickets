@@ -118,21 +118,26 @@ function loginPage(basePath, errorMessage = '', redirectTarget = `${basePath}/`)
 </body>
 </html>`;
 }
-function installPasswordAuth(app, basePath = '/service-tickets') {
+function installPasswordAuth(app, basePath = '/service-tickets', aliasPaths = []) {
+    const allPaths = [basePath, ...aliasPaths];
+    // the prefix the visitor actually used, so login and redirects stay under /repairs or /service-tickets
+    const prefixOf = (urlPath) => allPaths.find((prefix) => urlPath === prefix || urlPath.startsWith(`${prefix}/`)) || basePath;
     const password = readPassword();
     const sessionDurationMs = sessionTtlMs();
     if (!password) {
         throw new Error('SERVICE_TICKETS_ACCESS_PASSWORD or SERVICE_TICKETS_ACCESS_PASSWORD_FILE must be configured.');
     }
     const failures = new Map();
-    app.get(['/login', `${basePath}/login`], (req, res) => {
-        const redirectTarget = safeRedirectTarget(req.query.next, `${basePath}/`);
+    app.get(['/login', ...allPaths.map((prefix) => `${prefix}/login`)], (req, res) => {
+        const prefix = prefixOf(req.path);
+        const redirectTarget = safeRedirectTarget(req.query.next, `${prefix}/`);
         if (hasValidSession(req, password))
             return res.redirect(redirectTarget);
-        return res.type('html').send(loginPage(basePath, '', redirectTarget));
+        return res.type('html').send(loginPage(prefix, '', redirectTarget));
     });
-    app.post(['/login', `${basePath}/login`], (req, res) => {
-        const redirectTarget = safeRedirectTarget(req.body?.next, `${basePath}/`);
+    app.post(['/login', ...allPaths.map((prefix) => `${prefix}/login`)], (req, res) => {
+        const prefix = prefixOf(req.path);
+        const redirectTarget = safeRedirectTarget(req.body?.next, `${prefix}/`);
         const key = req.ip || req.socket.remoteAddress || 'unknown';
         const now = Date.now();
         if (failures.size > 2000) {
@@ -145,14 +150,14 @@ function installPasswordAuth(app, basePath = '/service-tickets') {
         }
         const record = failures.get(key);
         if (record && record.resetAt > now && record.count >= MAX_FAILURES) {
-            return res.status(429).type('html').send(loginPage(basePath, 'Слишком много попыток. Повторите через 15 минут.', redirectTarget));
+            return res.status(429).type('html').send(loginPage(prefix, 'Слишком много попыток. Повторите через 15 минут.', redirectTarget));
         }
         const suppliedPassword = typeof req.body?.password === 'string' ? req.body.password : '';
         if (!safeEqual(suppliedPassword, password)) {
             failures.set(key, record && record.resetAt > now
                 ? { count: record.count + 1, resetAt: record.resetAt }
                 : { count: 1, resetAt: now + FAILURE_WINDOW_MS });
-            return res.status(401).type('html').send(loginPage(basePath, 'Неверный пароль.', redirectTarget));
+            return res.status(401).type('html').send(loginPage(prefix, 'Неверный пароль.', redirectTarget));
         }
         failures.delete(key);
         const expiresAt = String(now + sessionDurationMs);
@@ -164,9 +169,10 @@ function installPasswordAuth(app, basePath = '/service-tickets') {
     app.use((req, res, next) => {
         if (hasValidSession(req, password))
             return next();
-        if (req.path.startsWith('/api/') || req.path.startsWith(`${basePath}/api/`)) {
+        if (req.path.startsWith('/api/') || allPaths.some((prefix) => req.path.startsWith(`${prefix}/api/`))) {
             return res.status(401).json({ error: 'authentication_required' });
         }
-        return res.redirect(`${basePath}/login?next=${encodeURIComponent(`${basePath}/`)}`);
+        const prefix = prefixOf(req.path);
+        return res.redirect(`${prefix}/login?next=${encodeURIComponent(`${prefix}/`)}`);
     });
 }

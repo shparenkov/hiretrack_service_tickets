@@ -1,4 +1,5 @@
 import { TicketActivityRecord, TicketRecord } from '../types';
+import { STATUS_LABELS, hiretrackStatusLabel } from './TicketList';
 
 interface TicketActivityPanelProps {
   ticket: TicketRecord | null;
@@ -6,12 +7,12 @@ interface TicketActivityPanelProps {
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString('ru-RU');
 }
 
 export function TicketActivityPanel({ ticket, items }: TicketActivityPanelProps) {
   if (!ticket) {
-    return <div className="empty-panel">Select a ticket to view activity.</div>;
+    return <div className="empty-panel">Выберите заявку, чтобы увидеть историю.</div>;
   }
 
   return (
@@ -23,36 +24,32 @@ export function TicketActivityPanel({ ticket, items }: TicketActivityPanelProps)
         </div>
       </div>
 
-      <div className="ticket-summary">
-        <div>
-          <strong>Status:</strong> {ticket.status}
-        </div>
-        <div>
-          <strong>HireTrack:</strong>{' '}
-          {ticket.syncHiretrackState === 'ok' && ticket.hiretrackTicketId
-            ? `Logged Fault #${ticket.hiretrackTicketId}`
-            : ticket.syncHiretrackState}
-        </div>
-        <div>
-          <strong>Client:</strong> {ticket.clientName || '-'}
-        </div>
-        <div>
-          <strong>Создал:</strong> {ticket.createdBy}
-        </div>
-        <div>
-          <strong>Fault:</strong> {ticket.faultDescription}
-        </div>
-      </div>
+      <dl className="ticket-summary">
+        <dt>Статус</dt>
+        <dd>{STATUS_LABELS[ticket.status] || ticket.status}</dd>
+        <dt>HireTrack</dt>
+        <dd>{hiretrackStatusLabel(ticket)}</dd>
+        {ticket.hiretrackJobRef || ticket.hiretrackEqlistName ? (
+          <>
+            <dt>Проект</dt>
+            <dd>{[ticket.hiretrackJobRef, ticket.hiretrackEqlistName].filter(Boolean).join(' / ')}</dd>
+          </>
+        ) : null}
+        <dt>Сообщил</dt>
+        <dd>{ticket.createdBy}</dd>
+        <dt>Неисправность</dt>
+        <dd>{ticket.faultDescription}</dd>
+      </dl>
 
       {ticket.syncHiretrackError ? (
         <div className="detail-warning">
-          <strong>HireTrack error:</strong> {ticket.syncHiretrackError}
+          <strong>Ошибка HireTrack:</strong> {ticket.syncHiretrackError}
         </div>
       ) : null}
 
       <div className="activity-list">
         {items.length === 0 ? (
-          <div className="empty-panel">No activity yet.</div>
+          <div className="empty-panel">Записей пока нет.</div>
         ) : (
           items.map((item) => (
             <div key={item.id} className="activity-item">

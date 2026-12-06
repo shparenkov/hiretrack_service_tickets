@@ -13,9 +13,9 @@ function getApiUrl() {
   if (configured) {
     return configured;
   }
-  const basePath = window.location.pathname.startsWith('/service-tickets-test')
-    ? '/service-tickets-test'
-    : '/service-tickets';
+  // the app is served under /repairs, /service-tickets and their -test twins: the API lives under the same prefix
+  const prefix = window.location.pathname.match(/^\/(repairs-test|repairs|service-tickets-test|service-tickets)(\/|$)/);
+  const basePath = prefix ? `/${prefix[1]}` : '/service-tickets';
   return `${basePath}/api`;
 }
 

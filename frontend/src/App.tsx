@@ -11,6 +11,7 @@ export default function App() {
   const [activity, setActivity] = useState<TicketActivityRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<'new' | 'list'>('new');
 
   useEffect(() => {
     void reloadTickets();
@@ -64,32 +65,41 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand-line">
-          <h1>Service Tickets</h1>
-          <p>приём оборудования в ремонт</p>
+          <h1>Ремонт</h1>
+          <p>приём оборудования</p>
         </div>
         <div className="topbar-actions">
           <a className="secondary-link" href="/">Главная</a>
-          <a className="secondary-link" href="/bitrix/tickets/stocktake-history/">Инвентаризация</a>
-          <a className="secondary-link" href="/daybook/">План склада</a>
+          <a className="secondary-link nav-extra" href="/bitrix/tickets/stocktake-history/">Инвентаризация</a>
+          <a className="secondary-link nav-extra" href="/daybook/">План склада</a>
           <button onClick={() => void reloadTickets()} disabled={loading}>
             {loading ? 'Обновление...' : 'Обновить'}
           </button>
         </div>
       </header>
 
+      <nav className="view-tabs" aria-label="Раздел">
+        <button type="button" className={view === 'new' ? 'is-active' : undefined} onClick={() => setView('new')}>
+          Новая заявка
+        </button>
+        <button type="button" className={view === 'list' ? 'is-active' : undefined} onClick={() => setView('list')}>
+          Заявки{tickets.length ? ` (${tickets.length})` : ''}
+        </button>
+      </nav>
+
       {error ? <div className="error-banner">{error}</div> : null}
 
-      <main className="layout">
-        <section className="panel">
+      <main className="layout" data-view={view}>
+        <section className="panel panel-form">
           <TicketForm onCreate={handleCreate} />
         </section>
 
-        <section className="panel panel-wide">
-          <div className="panel-title">Тикеты</div>
+        <section className="panel panel-wide panel-list">
+          <div className="panel-title">Заявки</div>
           <TicketList items={tickets} selectedTicketId={selectedTicketId} onSelect={setSelectedTicketId} />
         </section>
 
-        <section className="panel">
+        <section className="panel panel-activity">
           <TicketActivityPanel ticket={selectedTicket} items={activity} />
         </section>
       </main>

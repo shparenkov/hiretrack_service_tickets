@@ -14,7 +14,17 @@ export function createApp() {
   const app = express();
   app.set('trust proxy', 'loopback');
   const configuredBasePath = process.env.SERVICE_TICKETS_BASE_PATH || '/service-tickets';
-  const basePath = `/${configuredBasePath.replace(/^\/+|\/+$/g, '')}`;
+  const normalizePath = (value: string) => `/${value.replace(/^\/+|\/+$/g, '')}`;
+  const basePath = normalizePath(configuredBasePath);
+  // Extra URL prefixes that serve the same app (e.g. /repairs next to /service-tickets). The old prefix keeps working.
+  const defaultAliases = basePath === '/service-tickets' ? '/repairs' : basePath === '/service-tickets-test' ? '/repairs-test' : '';
+  const aliasPaths = (process.env.SERVICE_TICKETS_ALIAS_PATHS ?? defaultAliases)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map(normalizePath)
+    .filter((item) => item !== basePath);
+  const allPaths = [basePath, ...aliasPaths];
   const frontendDistPath = resolveTicketsFrontendDistPath();
   const frontendIndexPath = resolveTicketsFrontendIndexPath();
   const hasFrontendBuild = fs.existsSync(frontendIndexPath);
@@ -32,10 +42,10 @@ export function createApp() {
     });
   });
 
-  installPasswordAuth(app, basePath);
+  installPasswordAuth(app, basePath, aliasPaths);
 
   app.use('/api/tickets', ticketsRouter);
-  app.use(`${basePath}/api/tickets`, ticketsRouter);
+  for (const prefix of allPaths) app.use(`${prefix}/api/tickets`, ticketsRouter);
 
   app.all(['/bitrix/tickets/app', '/bitrix/tickets/install'], (_req, res) => {
     const uiPath = '/bitrix/tickets/ui/';
@@ -46,12 +56,16 @@ export function createApp() {
     res.redirect(`${basePath}/`);
   });
 
-  app.get(basePath, (_req, res) => {
-    res.redirect(`${basePath}/`);
-  });
+  for (const prefix of allPaths) {
+    app.get(prefix, (req, res, next) => {
+      // express matches "/repairs/" here too (non-strict routing): only bare "/repairs" needs the redirect
+      if (req.path.endsWith('/')) return next();
+      return res.redirect(`${prefix}/`);
+    });
+  }
 
   if (hasFrontendBuild) {
-    app.get(['/', `${basePath}/`, '/bitrix/tickets/ui/'], (_req, res) => {
+    app.get(['/', ...allPaths.map((prefix) => `${prefix}/`), '/bitrix/tickets/ui/'], (_req, res) => {
       res.sendFile(frontendIndexPath);
     });
 
@@ -62,13 +76,15 @@ export function createApp() {
       }),
     );
 
-    app.use(
-      basePath,
-      express.static(frontendDistPath, {
-        index: false,
-        redirect: false,
-      }),
-    );
+    for (const prefix of allPaths) {
+      app.use(
+        prefix,
+        express.static(frontendDistPath, {
+          index: false,
+          redirect: false,
+        }),
+      );
+    }
 
     app.use(
       '/bitrix/tickets/ui',
@@ -78,11 +94,11 @@ export function createApp() {
       }),
     );
 
-    app.get([`${basePath}/*`, '/bitrix/tickets/ui/*'], (_req, res) => {
+    app.get([...allPaths.map((prefix) => `${prefix}/*`), '/bitrix/tickets/ui/*'], (_req, res) => {
       res.sendFile(frontendIndexPath);
     });
   } else {
-    app.get(['/', `${basePath}/`, `${basePath}/*`, '/bitrix/tickets/ui/', '/bitrix/tickets/ui/*'], (_req, res) => {
+    app.get(['/', ...allPaths.flatMap((prefix) => [`${prefix}/`, `${prefix}/*`]), '/bitrix/tickets/ui/', '/bitrix/tickets/ui/*'], (_req, res) => {
       res.type('html').send(renderFrontendBuildMissingPage());
     });
   }
